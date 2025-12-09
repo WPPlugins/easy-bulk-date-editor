@@ -1,0 +1,5 @@
+.wrap .wp-list-table input[type=datetime-local]{ width:220px; }
+.wrap .wp-list-table td{ vertical-align: middle; }
+.wrap .wp-list-table input.easybde_datetime{ width:220px; }
+.wrap .wp-list-table th:first-child, .wrap .wp-list-table td:first-child{ text-align:center; }
+#easybde_controls { margin-bottom:12px; }
