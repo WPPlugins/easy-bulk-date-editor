@@ -2,7 +2,7 @@
 Contributors: andremoura
 Requires at least: 4.6
 Tested up to: 6.9
-Stable tag: 1.1
+Stable tag: 1.1.1
 Requires PHP: 7.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -36,6 +36,9 @@ The plugin works with standard WordPress posts and uses the built-in datetime pi
 6. Edit the dates directly in the table or use **Shift selected by** to move dates in bulk, then click **Save changes**.
 
 == Changelog ==
+
+= 1.1.1 (2025-12-17) =
+* Add plugin icons.
 
 = 1.1 (2025-11-30) =
 * Initial public release.

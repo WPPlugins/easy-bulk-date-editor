@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Easy Bulk Date Editor
  * Description: Bulk edit post publish dates by category from a single admin screen, including an optional "shift by" tool.
- * Version: 1.1
+ * Version: 1.1.1
  * Author: Andre Moura
  * Author URI: https://www.andremoura.com
  * Plugin URI:  https://wordpress.andremoura.com
