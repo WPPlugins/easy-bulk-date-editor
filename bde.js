@@ -1,12 +1,20 @@
 (function($){
+    var EasyBDEState = {
+        filter_by: 'category',
+        filter_val: 0,
+        paged: 1,
+        max_num_pages: 1
+    };
+
     function renderTable(rows){
         if(!rows || rows.length === 0){
             $('#easybde_controls').hide();
-            $('#easybde_table_wrap').html('<p>'+EasyBDEData.i18n.no_posts+'</p>');
+            $('#easybde_table_wrap').html(renderPagination() + '<p>'+EasyBDEData.i18n.no_posts+'</p>' + renderPagination());
             return;
         }
         $('#easybde_controls').show();
         var html = [];
+        html.push(renderPagination());
         html.push('<form id="easybde_form"><table class="wp-list-table widefat fixed striped"><thead><tr>');
         html.push('<th style="width:30px"><input type="checkbox" id="easybde_select_all" /></th>');
         html.push('<th style="width:60px">ID</th><th>Title</th><th>Current</th><th>New date</th></tr></thead><tbody>');
@@ -20,7 +28,55 @@
             html.push('</tr>');
         });
         html.push('</tbody></table><p><button id="easybde_save" class="button button-primary">Save changes</button> <span id="easybde_result" style="margin-left:10px"></span></p></form>');
+        html.push(renderPagination());
         $('#easybde_table_wrap').html(html.join(''));
+    }
+
+    function renderPagination(){
+        var paged = EasyBDEState.paged || 1;
+        var max   = EasyBDEState.max_num_pages || 1;
+        if(max <= 1){
+            return '';
+        }
+
+        var html = [];
+        html.push('<div class="easybde_pagination" style="margin:12px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">');
+        html.push('<button type="button" class="button easybde_page" data-page="' + Math.max(1, paged - 1) + '" ' + (paged <= 1 ? 'disabled' : '') + '>&laquo; Prev</button>');
+
+        // Compact page range around current (max 7 buttons)
+        var start = Math.max(1, paged - 3);
+        var end   = Math.min(max, paged + 3);
+        if(end - start < 6){
+            start = Math.max(1, end - 6);
+            end   = Math.min(max, start + 6);
+        }
+
+        if(start > 1){
+            html.push('<button type="button" class="button easybde_page" data-page="1">1</button>');
+            if(start > 2){
+                html.push('<span style="padding:0 4px;">…</span>');
+            }
+        }
+
+        for(var p = start; p <= end; p++){
+            if(p === paged){
+                html.push('<span class="button button-primary" style="cursor:default;">' + p + '</span>');
+            } else {
+                html.push('<button type="button" class="button easybde_page" data-page="' + p + '">' + p + '</button>');
+            }
+        }
+
+        if(end < max){
+            if(end < max - 1){
+                html.push('<span style="padding:0 4px;">…</span>');
+            }
+            html.push('<button type="button" class="button easybde_page" data-page="' + max + '">' + max + '</button>');
+        }
+
+        html.push('<button type="button" class="button easybde_page" data-page="' + Math.min(max, paged + 1) + '" ' + (paged >= max ? 'disabled' : '') + '>Next &raquo;</button>');
+        html.push('<span style="margin-left:6px; opacity:.8;">Page ' + paged + ' of ' + max + '</span>');
+        html.push('</div>');
+        return html.join('');
     }
 
     function escapeHtml(text){
@@ -51,18 +107,63 @@
         return dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) + 'T' + pad(dt.getHours()) + ':' + pad(dt.getMinutes());
     }
 
-    $(document).on('click', '#easybde_load', function(e){
-        e.preventDefault();
-        var cat = $('#easybde_category').val();
+    function getFilterValue(){
+        if(EasyBDEState.filter_by === 'author'){
+            return parseInt($('#easybde_author').val() || 0, 10);
+        }
+        return parseInt($('#easybde_category').val() || 0, 10);
+    }
+
+    function loadPosts(page){
+        EasyBDEState.paged = page || 1;
+        EasyBDEState.filter_by  = $('#easybde_filter_by').val() || 'category';
+        EasyBDEState.filter_val = getFilterValue();
+
         $('#easybde_status').text(EasyBDEData.i18n.loading);
-        $.post(EasyBDEData.ajax_url, {action:'easybde_load_posts', cat:cat, nonce:EasyBDEData.nonce}, function(resp){
+        $.post(EasyBDEData.ajax_url, {
+            action: 'easybde_load_posts',
+            filter_by: EasyBDEState.filter_by,
+            filter_val: EasyBDEState.filter_val,
+            paged: EasyBDEState.paged,
+            nonce: EasyBDEData.nonce
+        }, function(resp){
             if(resp && resp.success){
-                $('#easybde_status').text('Loaded ' + resp.data.count + ' posts');
+                var meta = (resp.data && resp.data.meta) ? resp.data.meta : {};
+                EasyBDEState.paged = meta.paged || EasyBDEState.paged;
+                EasyBDEState.max_num_pages = meta.max_num_pages || 1;
+
+                var total = meta.found_posts || 0;
+                $('#easybde_status').text('Loaded ' + (resp.data.count || 0) + ' posts (page ' + EasyBDEState.paged + ' of ' + EasyBDEState.max_num_pages + ', total ' + total + ')');
                 renderTable(resp.data.rows);
             } else {
                 $('#easybde_status').text('Error loading posts');
             }
         });
+    }
+
+    $(document).on('change', '#easybde_filter_by', function(){
+        var by = $(this).val();
+        if(by === 'author'){
+            $('#easybde_filter_category_wrap').hide();
+            $('#easybde_filter_author_wrap').show();
+        } else {
+            $('#easybde_filter_author_wrap').hide();
+            $('#easybde_filter_category_wrap').show();
+        }
+    });
+
+    $(document).on('click', '#easybde_load', function(e){
+        e.preventDefault();
+        loadPosts(1);
+    });
+
+    $(document).on('click', '.easybde_page', function(e){
+        e.preventDefault();
+        var page = parseInt($(this).data('page') || 1, 10);
+        if(!page || page < 1){
+            page = 1;
+        }
+        loadPosts(page);
     });
 
     // select all

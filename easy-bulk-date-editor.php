@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Easy Bulk Date Editor
  * Description: Bulk edit post publish dates by category from a single admin screen, including an optional "shift by" tool.
- * Version: 1.1.1
+ * Version: 1.2
  * Author: Andre Moura
  * Author URI: https://www.andremoura.com
  * Plugin URI:  https://wordpress.andremoura.com
@@ -26,7 +26,7 @@ class Easy_Bulk_Date_Editor {
      *
      * @var int
      */
-    protected $max_posts = 500;
+    protected $max_posts = 25;
 
     /**
      * Constructor.
@@ -104,25 +104,56 @@ class Easy_Bulk_Date_Editor {
             <h1><?php esc_html_e( 'Easy Bulk Date Editor', 'easy-bulk-date-editor' ); ?></h1>
             <p><?php esc_html_e( 'Filter posts and edit their publish dates in bulk. Remember to back up your database before performing bulk changes.', 'easy-bulk-date-editor' ); ?></p>
 
-            <div id="easybde_filter">
-                <label for="easybde_category">
-                    <?php esc_html_e( 'Category:', 'easy-bulk-date-editor' ); ?>
-                </label>
-                <?php
-                wp_dropdown_categories(
-                    array(
-                        'show_option_all' => __( 'All categories', 'easy-bulk-date-editor' ),
-                        'hide_empty'      => 0,
-                        'name'            => 'easybde_category',
-                        'id'              => 'easybde_category',
-                    )
-                );
-                ?>
-                <button class="button button-secondary" id="easybde_load">
-                    <?php esc_html_e( 'Load posts', 'easy-bulk-date-editor' ); ?>
-                </button>
-                <span id="easybde_status" style="margin-left:10px;"></span>
-            </div>
+<div id="easybde_filter">
+    <label for="easybde_filter_by">
+        <?php esc_html_e( 'Filter by:', 'easy-bulk-date-editor' ); ?>
+    </label>
+    <select id="easybde_filter_by" name="easybde_filter_by" style="min-width:160px;">
+        <option value="category"><?php esc_html_e( 'Category', 'easy-bulk-date-editor' ); ?></option>
+        <option value="author"><?php esc_html_e( 'Author', 'easy-bulk-date-editor' ); ?></option>
+    </select>
+
+    <span id="easybde_filter_category_wrap" style="margin-left:10px;">
+        <label for="easybde_category" class="screen-reader-text">
+            <?php esc_html_e( 'Category', 'easy-bulk-date-editor' ); ?>
+        </label>
+        <?php
+        wp_dropdown_categories(
+            array(
+                'show_option_all' => __( 'All categories', 'easy-bulk-date-editor' ),
+                'hide_empty'      => 0,
+                'name'            => 'easybde_category',
+                'id'              => 'easybde_category',
+            )
+        );
+        ?>
+    </span>
+
+    <span id="easybde_filter_author_wrap" style="margin-left:10px; display:none;">
+        <label for="easybde_author" class="screen-reader-text">
+            <?php esc_html_e( 'Author', 'easy-bulk-date-editor' ); ?>
+        </label>
+        <?php
+        wp_dropdown_users(
+            array(
+                'name'             => 'easybde_author',
+                'id'               => 'easybde_author',
+                'show_option_all'  => __( 'All authors', 'easy-bulk-date-editor' ),
+                'role__in'         => array( 'administrator', 'editor', 'author', 'contributor' ),
+                'orderby'          => 'display_name',
+                'order'            => 'ASC',
+                'include_selected' => true,
+            )
+        );
+        ?>
+    </span>
+
+    <button class="button button-secondary" id="easybde_load" style="margin-left:10px;">
+        <?php esc_html_e( 'Load posts', 'easy-bulk-date-editor' ); ?>
+    </button>
+    <span id="easybde_status" style="margin-left:10px;"></span>
+</div>
+
 
             <div id="easybde_controls" style="margin-top:15px; display:none;">
                 <strong><?php esc_html_e( 'Shift selected by:', 'easy-bulk-date-editor' ); ?></strong>
@@ -153,64 +184,85 @@ class Easy_Bulk_Date_Editor {
      * AJAX handler to load posts.
      */
     public function easybde_ajax_load_posts() {
-        check_ajax_referer( 'easybde_nonce', 'nonce' );
+    check_ajax_referer( 'easybde_nonce', 'nonce' );
 
-        if ( ! current_user_can( 'edit_posts' ) ) {
-            wp_send_json_error(
-                array(
-                    'message' => __( 'You do not have permission to edit posts.', 'easy-bulk-date-editor' ),
-                )
-            );
-        }
-
-        $cat = filter_input( INPUT_POST, 'cat', FILTER_SANITIZE_NUMBER_INT );
-        if ( null === $cat ) {
-            $cat = 0;
-        }
-
-        $args = array(
-            'post_type'      => 'post',
-            'posts_per_page' => $this->max_posts,
-            'orderby'        => 'date',
-            'order'          => 'DESC',
-        );
-
-        if ( $cat > 0 ) {
-            $args['cat'] = (int) $cat;
-        }
-
-        $query = new WP_Query( $args );
-        $rows  = array();
-
-        if ( $query->have_posts() ) {
-            foreach ( $query->posts as $post ) {
-                $post_id = (int) $post->ID;
-
-                // Datetime-local expects "YYYY-MM-DDTHH:MM".
-                $dt = get_post_datetime( $post );
-                if ( $dt instanceof DateTimeInterface ) {
-                    $value = $dt->format( 'Y-m-d\TH:i' );
-                } else {
-                    $value = '';
-                }
-
-                $rows[] = array(
-                    'ID'                => $post_id,
-                    'title'             => get_the_title( $post_id ),
-                    'permalink'         => get_edit_post_link( $post_id, '' ),
-                    'post_date_display' => get_the_time( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $post_id ),
-                    'post_date'         => $value,
-                );
-            }
-        }
-
-        wp_send_json_success(
+    if ( ! current_user_can( 'edit_posts' ) ) {
+        wp_send_json_error(
             array(
-                'count' => count( $rows ),
-                'rows'  => $rows,
+                'message' => __( 'You do not have permission to edit posts.', 'easy-bulk-date-editor' ),
             )
         );
     }
+
+    $filter_by = filter_input( INPUT_POST, 'filter_by', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+    $filter_by = is_string( $filter_by ) ? sanitize_key( $filter_by ) : 'category';
+    if ( ! in_array( $filter_by, array( 'category', 'author' ), true ) ) {
+        $filter_by = 'category';
+    }
+
+    $filter_val = filter_input( INPUT_POST, 'filter_val', FILTER_SANITIZE_NUMBER_INT );
+    $filter_val = ( null === $filter_val ) ? 0 : (int) $filter_val;
+
+    $paged = filter_input( INPUT_POST, 'paged', FILTER_SANITIZE_NUMBER_INT );
+    $paged = ( null === $paged || (int) $paged <= 0 ) ? 1 : (int) $paged;
+
+    $args = array(
+        'post_type'      => 'post',
+        'posts_per_page' => $this->per_page,
+        'orderby'        => 'date',
+        'order'          => 'DESC',
+        'paged'          => $paged,
+    );
+
+    if ( 'category' === $filter_by && $filter_val > 0 ) {
+        $args['cat'] = $filter_val;
+    }
+
+    if ( 'author' === $filter_by && $filter_val > 0 ) {
+        $args['author'] = $filter_val;
+    }
+
+    $query = new WP_Query( $args );
+    $rows  = array();
+
+    if ( $query->have_posts() ) {
+        foreach ( $query->posts as $post ) {
+            $post_id = (int) $post->ID;
+
+            // Datetime-local expects "YYYY-MM-DDTHH:MM".
+            $dt = get_post_datetime( $post );
+            if ( $dt instanceof DateTimeInterface ) {
+                $value = $dt->format( 'Y-m-d\TH:i' );
+            } else {
+                $value = '';
+            }
+
+            $rows[] = array(
+                'ID'                => $post_id,
+                'title'             => get_the_title( $post_id ),
+                'permalink'         => get_edit_post_link( $post_id, '' ),
+                'post_date_display' => get_the_time( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $post_id ),
+                'post_date'         => $value,
+            );
+        }
+    }
+
+    wp_send_json_success(
+        array(
+            'count' => count( $rows ),
+            'rows'  => $rows,
+            'meta'  => array(
+                'paged'         => (int) $paged,
+                'per_page'      => (int) $this->per_page,
+                'found_posts'   => (int) $query->found_posts,
+                'max_num_pages' => (int) $query->max_num_pages,
+                'filter_by'     => $filter_by,
+                'filter_val'    => (int) $filter_val,
+            ),
+        )
+    );
+}
+
 
     /**
      * AJAX handler to save new dates.
