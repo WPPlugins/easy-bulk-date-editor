@@ -7,7 +7,7 @@ Requires PHP: 7.4
 Author URI: https://www.andremoura.com
 Plugin URI:  https://wordpress.andremoura.com
 Donate link: https://ko-fi.com/andremouradev
-Stable tag: 1.2
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
