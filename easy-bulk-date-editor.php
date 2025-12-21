@@ -7,6 +7,7 @@
  * Author URI: https://www.andremoura.com
  * Plugin URI:  https://wordpress.andremoura.com
  * Requires PHP: 7.2
+ * Tested up to: 6.9
  * Text Domain: easy-bulk-date-editor
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html

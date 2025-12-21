@@ -1,11 +1,12 @@
 === Easy Bulk Date Editor ===
-Contributors: andreluizmoura
+Contributors: andremoura
 Tags: posts, bulk edit, dates, scheduling, wordpress admin
 Requires at least: 5.8
-Tested up to: 6.6
+Tested up to: 6.9
 Requires PHP: 7.4
 Author URI: https://www.andremoura.com
 Plugin URI:  https://wordpress.andremoura.com
+Donate link: https://ko-fi.com/andremouradev
 Stable tag: 1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
